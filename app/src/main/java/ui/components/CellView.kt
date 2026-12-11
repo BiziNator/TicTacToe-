@@ -60,23 +60,23 @@ fun CellView(
         label = "cellBackground",
     )
 
-    val alpha = remember { Animatable(if (state == CellState.EMPTY) 0f else 1f) }
-    val scale = remember { Animatable(if (state == CellState.EMPTY) 0.4f else 1f) }
+    val signAlpha = remember { Animatable(if (state == CellState.EMPTY) 0f else 1f) }
+    val signScale = remember { Animatable(if (state == CellState.EMPTY) 0.4f else 1f) }
 
     LaunchedEffect(state, reduceMotion) {
         if (state != CellState.EMPTY) {
             if (reduceMotion) {
-                scale.snapTo(1f)
-                alpha.animateTo(1f, animationSpec = tween(150))
+                signScale.snapTo(1f)
+                signAlpha.animateTo(1f, animationSpec = tween(150))
             } else {
-                scale.snapTo(0.4f)
-                alpha.snapTo(0f)
-                scale.animateTo(1f, animationSpec = tween(320, easing = LinearOutSlowInEasing))
-                alpha.animateTo(1f, animationSpec = tween(320, easing = LinearOutSlowInEasing))
+                signScale.snapTo(0.4f)
+                signAlpha.snapTo(0f)
+                signScale.animateTo(1f, animationSpec = tween(320, easing = LinearOutSlowInEasing))
+                signAlpha.animateTo(1f, animationSpec = tween(320, easing = LinearOutSlowInEasing))
             }
         } else {
-            alpha.snapTo(0f)
-            scale.snapTo(0.4f)
+            signAlpha.snapTo(0f)
+            signScale.snapTo(0.4f)
         }
     }
 
@@ -113,9 +113,9 @@ fun CellView(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        alpha = alpha.value
-                        scaleX = scale.value
-                        scaleY = scale.value
+                        alpha = signAlpha.value
+                        scaleX = signScale.value
+                        scaleY = signScale.value
                     }
             ) {
                 val stroke = 6.dp.toPx()
