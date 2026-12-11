@@ -1,0 +1,36 @@
+package game.engine
+
+import game.model.Cell
+import game.model.GameMode
+import game.model.GameResult
+import game.model.GameState
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** События движка для одноразовых side-effects (навигация, звук). */
+sealed interface GameEvent {
+    data class MovePlaced(val cell: Cell, val player: game.model.Player) : GameEvent
+    data class GameEnded(val result: GameResult) : GameEvent
+}
+
+/** Результат попытки сделать ход. */
+enum class PlaceMoveResult {
+    Placed,
+    Occupied,
+    WrongTurn,
+    GameOver,
+}
+
+/**
+ * Доменный контракт игры. Реализации владеют мутабельным состоянием
+ * и отдают его наружу только через Flow.
+ */
+interface GameEngine {
+    val state: StateFlow<GameState>
+    val events: SharedFlow<GameEvent>
+
+    fun start(mode: GameMode)
+    fun placeMove(cell: Cell): PlaceMoveResult
+    fun restart()
+    fun undo(): Boolean
+}
