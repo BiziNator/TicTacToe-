@@ -56,6 +56,19 @@ fun GameScreen(
                 onBack = onNavigateToMenu,
             )
 
+            Text(
+                text = if (state.isPvAi) {
+                    "Вы: ${state.humanMark.name} · ИИ: ${state.humanMark.opponent().name}"
+                } else {
+                    "X · O"
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+            )
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()

@@ -3,8 +3,10 @@ package ui.screens.menu
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import game.engine.GameEngine
+import game.model.FirstMover
 import game.model.GameConfig
 import game.model.GameMode
+import game.model.Player
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.update
 import ui.event.UiEvent
 import ui.navigation.Routes
 import javax.inject.Inject
+import kotlin.random.Random
 
 @HiltViewModel
 class MenuViewModel @Inject constructor(
@@ -37,19 +40,22 @@ class MenuViewModel @Inject constructor(
             is MenuIntent.SelectMode -> _state.update { it.copy(mode = intent.mode) }
             is MenuIntent.SelectDifficulty ->
                 _state.update { it.copy(mode = GameMode.PvAI(intent.difficulty)) }
-            is MenuIntent.SelectMark -> _state.update { it.copy(humanMark = intent.mark) }
-            is MenuIntent.SelectFirstMover -> _state.update { it.copy(firstMover = intent.firstMover) }
             MenuIntent.StartGame -> startGame()
         }
     }
 
     private fun startGame() {
-        val state = _state.value
+        val mode = _state.value.mode
+
+        // Знак и первый ход выбираются случайно.
+        val humanMark = if (Random.nextBoolean()) Player.X else Player.O
+        val firstMover = if (Random.nextBoolean()) FirstMover.Human else FirstMover.Ai
+
         gameEngine.start(
             GameConfig(
-                mode = state.mode,
-                humanMark = state.humanMark,
-                firstMover = state.firstMover,
+                mode = mode,
+                humanMark = humanMark,
+                firstMover = firstMover,
             )
         )
         _events.tryEmit(UiEvent.Navigate(Routes.Game))

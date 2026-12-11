@@ -38,6 +38,7 @@ class DefaultGameEngine @Inject constructor() : GameEngine {
     override val events: SharedFlow<GameEvent> = _events.asSharedFlow()
 
     private var lastConfig: GameConfig = GameConfig()
+    override val config: GameConfig get() = lastConfig
     private val replay: MutableList<Board> = mutableListOf()
 
     override fun start(config: GameConfig) {

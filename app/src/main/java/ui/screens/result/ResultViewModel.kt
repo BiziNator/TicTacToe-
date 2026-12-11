@@ -5,6 +5,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import data.repository.GameRepository
 import game.engine.GameEngine
 import game.engine.WinDetector
+import game.model.FirstMover
 import game.model.GameResult
 import game.model.GameState
 import game.model.Player
@@ -19,6 +20,7 @@ import ui.components.CellState
 import ui.event.UiEvent
 import ui.navigation.Routes
 import javax.inject.Inject
+import kotlin.random.Random
 
 @HiltViewModel
 class ResultViewModel @Inject constructor(
@@ -44,7 +46,13 @@ class ResultViewModel @Inject constructor(
     }
 
     fun playAgain() {
-        gameEngine.restart()
+        val current = gameEngine.config
+        gameEngine.start(
+            current.copy(
+                humanMark = if (Random.nextBoolean()) Player.X else Player.O,
+                firstMover = if (Random.nextBoolean()) FirstMover.Human else FirstMover.Ai,
+            )
+        )
         _events.tryEmit(UiEvent.Navigate(Routes.Game))
     }
 

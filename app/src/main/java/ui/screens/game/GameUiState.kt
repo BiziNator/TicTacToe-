@@ -13,6 +13,8 @@ data class GameUiState(
     val isFinished: Boolean = false,
     val winner: Player? = null,
     val isDraw: Boolean = false,
+    val humanMark: Player = Player.X,
+    val isPvAi: Boolean = false,
 ) {
     val statusText: String
         get() = when {

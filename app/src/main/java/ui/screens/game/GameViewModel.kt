@@ -7,6 +7,8 @@ import game.engine.GameEngine
 import game.engine.GameEvent
 import game.engine.WinDetector
 import game.model.Cell
+import game.model.GameConfig
+import game.model.GameMode
 import game.model.GameResult
 import game.model.GameState
 import game.model.Player
@@ -31,11 +33,11 @@ class GameViewModel @Inject constructor(
 ) : ViewModel() {
 
     val state: StateFlow<GameUiState> = gameEngine.state
-        .map { it.toUiState() }
+        .map { it.toUiState(gameEngine.config) }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = gameEngine.state.value.toUiState(),
+            initialValue = gameEngine.state.value.toUiState(gameEngine.config),
         )
 
     private val _events = MutableSharedFlow<UiEvent>(
@@ -68,30 +70,36 @@ class GameViewModel @Inject constructor(
     }
 }
 
-private fun GameState.toUiState(): GameUiState = when (this) {
-    is GameState.Idle -> GameUiState()
+private fun GameState.toUiState(config: GameConfig): GameUiState {
+    val base = when (this) {
+        is GameState.Idle -> GameUiState()
 
-    is GameState.InProgress -> GameUiState(
-        turn = turn,
-        moveCount = moveCount,
-        cells = board.cells.map { it.toCellState() },
-        boardState = BoardState.PLAYING,
-    )
-
-    is GameState.Finished -> {
-        val winner = (result as? GameResult.Win)?.player
-        val isDraw = result is GameResult.Draw
-        GameUiState(
-            turn = Player.X,
-            moveCount = board.cells.count { it != null },
+        is GameState.InProgress -> GameUiState(
+            turn = turn,
+            moveCount = moveCount,
             cells = board.cells.map { it.toCellState() },
-            winningLine = WinDetector.winningLine(board),
-            boardState = if (isDraw) BoardState.DRAW else BoardState.WON,
-            isFinished = true,
-            winner = winner,
-            isDraw = isDraw,
+            boardState = BoardState.PLAYING,
         )
+
+        is GameState.Finished -> {
+            val winner = (result as? GameResult.Win)?.player
+            val isDraw = result is GameResult.Draw
+            GameUiState(
+                turn = Player.X,
+                moveCount = board.cells.count { it != null },
+                cells = board.cells.map { it.toCellState() },
+                winningLine = WinDetector.winningLine(board),
+                boardState = if (isDraw) BoardState.DRAW else BoardState.WON,
+                isFinished = true,
+                winner = winner,
+                isDraw = isDraw,
+            )
+        }
     }
+    return base.copy(
+        humanMark = config.humanMark,
+        isPvAi = config.mode is GameMode.PvAI,
+    )
 }
 
 private fun Player?.toCellState(): CellState = when (this) {

@@ -30,9 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import game.model.Difficulty
-import game.model.FirstMover
 import game.model.GameMode
-import game.model.Player
 import ui.event.UiEvent
 import ui.navigation.Routes
 
@@ -79,31 +77,6 @@ fun MenuScreen(
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
-            SectionLabel("Вы играете за")
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ChoiceButton(
-                    label = "X",
-                    selected = state.humanMark == Player.X,
-                    onClick = { viewModel.onIntent(MenuIntent.SelectMark(Player.X)) },
-                )
-                ChoiceButton(
-                    label = "O",
-                    selected = state.humanMark == Player.O,
-                    onClick = { viewModel.onIntent(MenuIntent.SelectMark(Player.O)) },
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = if (state.humanMark == Player.X) {
-                    "X ходит первым"
-                } else {
-                    "Первым ходит соперник (X)"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-            )
-
             AnimatedVisibility(
                 visible = state.isPvAi,
                 enter = fadeIn() + expandVertically(),
@@ -129,23 +102,15 @@ fun MenuScreen(
                             onClick = { viewModel.onIntent(MenuIntent.SelectDifficulty(Difficulty.Hard)) },
                         )
                     }
-
-                    Spacer(Modifier.height(20.dp))
-                    SectionLabel("Первый ход")
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ChoiceButton(
-                            label = "Вы",
-                            selected = state.firstMover == FirstMover.Human,
-                            onClick = { viewModel.onIntent(MenuIntent.SelectFirstMover(FirstMover.Human)) },
-                        )
-                        ChoiceButton(
-                            label = "ИИ",
-                            selected = state.firstMover == FirstMover.Ai,
-                            onClick = { viewModel.onIntent(MenuIntent.SelectFirstMover(FirstMover.Ai)) },
-                        )
-                    }
                 }
             }
+
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "Знак и первый ход выбираются случайно",
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+            )
 
             Spacer(Modifier.height(32.dp))
             Button(

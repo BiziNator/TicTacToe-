@@ -26,6 +26,8 @@ enum class PlaceMoveResult {
  * и отдают его наружу только через Flow.
  */
 interface GameEngine {
+    /** Конфигурация текущей (или последней) партии. */
+    val config: GameConfig
     val state: StateFlow<GameState>
     val events: SharedFlow<GameEvent>
 
