@@ -5,6 +5,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ fun BoardView(
     val tokens = LocalAppTokens.current
     val reduceMotion = LocalReduceMotion.current
     val gap = tokens.dimens.dimenGridGap.dp
+    val boardShape = RoundedCornerShape(tokens.shapes.shapeBoard.dp)
 
     val filled = cells.count { it != CellState.EMPTY }
     val description = when (boardState) {
@@ -90,14 +92,44 @@ fun BoardView(
             .fillMaxWidth()
             .widthIn(max = tokens.dimens.dimenBoardMaxWidth.dp)
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(tokens.shapes.shapeBoard.dp))
+            .clip(boardShape)
             .background(Color(tokens.colors.colorSurface))
+            .border(
+                width = 2.dp,
+                color = Color(tokens.colors.colorOnSurfaceVariant).copy(alpha = 0.25f),
+                shape = boardShape,
+            )
             .semantics {
                 contentDescription = description
                 liveRegion = LiveRegionMode.Polite
             }
             .padding(gap),
     ) {
+        // Полосы сетки между клетками (рисуются под клетками, видны в зазорах).
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val g = gap.toPx()
+            val cw = (size.width - 2 * g) / 3f
+            val ch = (size.height - 2 * g) / 3f
+            val lineColor = Color(tokens.colors.colorOnSurfaceVariant).copy(alpha = 0.35f)
+            val stroke = 2.dp.toPx()
+            for (i in 1..2) {
+                val x = i * cw + (2f * i - 1f) * g / 2f
+                val y = i * ch + (2f * i - 1f) * g / 2f
+                drawLine(
+                    color = lineColor,
+                    start = androidx.compose.ui.geometry.Offset(x, 0f),
+                    end = androidx.compose.ui.geometry.Offset(x, size.height),
+                    strokeWidth = stroke,
+                )
+                drawLine(
+                    color = lineColor,
+                    start = androidx.compose.ui.geometry.Offset(0f, y),
+                    end = androidx.compose.ui.geometry.Offset(size.width, y),
+                    strokeWidth = stroke,
+                )
+            }
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             for (row in 0 until 3) {
                 Row(

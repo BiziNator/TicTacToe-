@@ -3,6 +3,8 @@ package game.engine
 import game.model.Board
 import game.model.Cell
 import game.model.Difficulty
+import game.model.FirstMover
+import game.model.GameConfig
 import game.model.GameMode
 import game.model.GameResult
 import game.model.GameState
@@ -19,8 +21,9 @@ import javax.inject.Inject
 /**
  * Чистая Kotlin-реализация движка (без Android-зависимостей).
  *
- * v1: один живой матч; PvP и PvAI (O — компьютер). PvAI считает ход минимаксом
- * для Hard; для Easy/Medium выбирает псевдослучайный свободный ход.
+ * PvP: X всегда ходит первым (классические правила), выбор знака определяет,
+ * за кого играет пользователь (и, соответственно, кто ходит первым).
+ * PvAI: пользователь выбирает свой знак и кто начинает; ИИ играет противоположным знаком.
  */
 class DefaultGameEngine @Inject constructor() : GameEngine {
 
@@ -34,17 +37,39 @@ class DefaultGameEngine @Inject constructor() : GameEngine {
     )
     override val events: SharedFlow<GameEvent> = _events.asSharedFlow()
 
-    private var lastMode: GameMode = GameMode.PvP
+    private var lastConfig: GameConfig = GameConfig()
     private val replay: MutableList<Board> = mutableListOf()
 
-    override fun start(mode: GameMode) {
-        lastMode = mode
+    override fun start(config: GameConfig) {
+        lastConfig = config
         replay.clear()
-        _state.value = GameState.InProgress(
-            board = emptyBoard(),
-            turn = Player.X,
-            moveCount = 0,
-        )
+
+        val aiMark = config.humanMark.opponent()
+        var board = emptyBoard()
+        var turn = when {
+            config.mode is GameMode.PvP -> Player.X
+            config.firstMover == FirstMover.Ai -> aiMark
+            else -> config.humanMark
+        }
+        var moveCount = 0
+
+        // Если в PvAI первым ходит ИИ — сразу делаем его ход.
+        if (config.mode is GameMode.PvAI && turn == aiMark) {
+            val aiIndex = chooseAiMove(board, (config.mode as GameMode.PvAI).difficulty, aiMark) ?: 0
+            board = board.place(Cell(aiIndex), aiMark) ?: board
+            replay.add(board)
+            _events.tryEmit(GameEvent.MovePlaced(Cell(aiIndex), aiMark))
+            moveCount = 1
+            turn = config.humanMark
+        }
+
+        resolveFinished(board)?.let { finished ->
+            _state.value = finished
+            _events.tryEmit(GameEvent.GameEnded(finished.result))
+            return
+        }
+
+        _state.value = GameState.InProgress(board = board, turn = turn, moveCount = moveCount)
     }
 
     override fun placeMove(cell: Cell): PlaceMoveResult {
@@ -62,29 +87,30 @@ class DefaultGameEngine @Inject constructor() : GameEngine {
         var finished = resolveFinished(board)
         if (finished != null) {
             _state.value = finished
-            _events.tryEmit(GameEvent.GameEnded((finished as GameState.Finished).result))
+            _events.tryEmit(GameEvent.GameEnded(finished.result))
             return PlaceMoveResult.Placed
         }
 
         var moveCount = progress.moveCount + 1
         var turn = progress.turn.opponent()
 
-        // Ход компьютера в режиме PvAI.
-        val mode = lastMode
-        if (mode is GameMode.PvAI && turn == Player.O) {
-            val aiIndex = chooseAiMove(board, mode.difficulty) ?: return PlaceMoveResult.Placed
-            board = board.place(Cell(aiIndex), Player.O) ?: return PlaceMoveResult.Placed
+        val config = lastConfig
+        val mode = config.mode
+        val aiMark = config.humanMark.opponent()
+        if (mode is GameMode.PvAI && turn == aiMark) {
+            val aiIndex = chooseAiMove(board, mode.difficulty, aiMark) ?: return PlaceMoveResult.Placed
+            board = board.place(Cell(aiIndex), aiMark) ?: return PlaceMoveResult.Placed
             replay.add(board)
-            _events.tryEmit(GameEvent.MovePlaced(Cell(aiIndex), Player.O))
+            _events.tryEmit(GameEvent.MovePlaced(Cell(aiIndex), aiMark))
             moveCount += 1
 
             finished = resolveFinished(board)
             if (finished != null) {
                 _state.value = finished
-                _events.tryEmit(GameEvent.GameEnded((finished as GameState.Finished).result))
+                _events.tryEmit(GameEvent.GameEnded(finished.result))
                 return PlaceMoveResult.Placed
             }
-            turn = Player.X
+            turn = config.humanMark
         }
 
         _state.value = GameState.InProgress(board = board, turn = turn, moveCount = moveCount)
@@ -92,7 +118,7 @@ class DefaultGameEngine @Inject constructor() : GameEngine {
     }
 
     override fun restart() {
-        start(lastMode)
+        start(lastConfig)
     }
 
     override fun undo(): Boolean = false
@@ -104,35 +130,30 @@ class DefaultGameEngine @Inject constructor() : GameEngine {
             board.isFull() -> GameResult.Draw
             else -> null
         } ?: return null
-        return GameState.Finished(
-            board = board,
-            result = result,
-            replay = replay.toList(),
-        )
+        return GameState.Finished(board = board, result = result, replay = replay.toList())
     }
 
     private fun emptyBoard(): Board = Board(List(9) { null })
 
-    private fun chooseAiMove(board: Board, difficulty: Difficulty): Int? {
+    private fun chooseAiMove(board: Board, difficulty: Difficulty, aiMark: Player): Int? {
         val free = board.cells.indices.filter { board.cells[it] == null }
         if (free.isEmpty()) return null
         return when (difficulty) {
             Difficulty.Easy -> free.first()
             Difficulty.Medium -> free.random()
-            Difficulty.Hard -> free.maxByOrNull { score(board, it, Player.O) } ?: free.first()
+            Difficulty.Hard -> free.maxByOrNull { score(board, it, aiMark) } ?: free.first()
         }
     }
 
-    /** Оценка хода AI через минимакс: выигрыш +10, проигрыш -10, ничья 0, глубина учитывается. */
-    private fun score(board: Board, index: Int, ai: Player): Int {
-        val next = board.place(Cell(index), ai) ?: return Int.MIN_VALUE
-        return minimax(next, ai.opponent(), ai, depth = 1)
+    private fun score(board: Board, index: Int, aiMark: Player): Int {
+        val next = board.place(Cell(index), aiMark) ?: return Int.MIN_VALUE
+        return minimax(next, aiMark.opponent(), aiMark, depth = 1)
     }
 
-    private fun minimax(board: Board, turn: Player, ai: Player, depth: Int): Int {
+    private fun minimax(board: Board, turn: Player, aiMark: Player, depth: Int): Int {
         WinDetector.winner(board)?.let { winner ->
             return when (winner) {
-                ai -> 10 - depth
+                aiMark -> 10 - depth
                 else -> depth - 10
             }
         }
@@ -142,9 +163,9 @@ class DefaultGameEngine @Inject constructor() : GameEngine {
             .filter { board.cells[it] == null }
             .map { index ->
                 val next = board.place(Cell(index), turn) ?: board
-                minimax(next, turn.opponent(), ai, depth + 1)
+                minimax(next, turn.opponent(), aiMark, depth + 1)
             }
 
-        return if (turn == ai) scores.max() else scores.min()
+        return if (turn == aiMark) scores.max() else scores.min()
     }
 }

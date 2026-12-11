@@ -1,9 +1,9 @@
 package ui.screens.menu
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,7 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import game.model.Difficulty
+import game.model.FirstMover
 import game.model.GameMode
+import game.model.Player
 import ui.event.UiEvent
 import ui.navigation.Routes
 
@@ -50,34 +54,55 @@ fun MenuScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 text = "Крестики-нолики",
                 style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(24.dp))
 
-            Text(
-                text = "Режим игры",
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Spacer(Modifier.height(8.dp))
+            SectionLabel("Режим игры")
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ModeButton(
+                ChoiceButton(
                     label = "PvP",
                     selected = state.mode is GameMode.PvP,
                     onClick = { viewModel.onIntent(MenuIntent.SelectMode(GameMode.PvP)) },
                 )
-                ModeButton(
+                ChoiceButton(
                     label = "PvAI",
                     selected = state.isPvAi,
                     onClick = { viewModel.onIntent(MenuIntent.SelectMode(GameMode.PvAI(Difficulty.Medium))) },
                 )
             }
+
+            Spacer(Modifier.height(20.dp))
+            SectionLabel("Вы играете за")
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ChoiceButton(
+                    label = "X",
+                    selected = state.humanMark == Player.X,
+                    onClick = { viewModel.onIntent(MenuIntent.SelectMark(Player.X)) },
+                )
+                ChoiceButton(
+                    label = "O",
+                    selected = state.humanMark == Player.O,
+                    onClick = { viewModel.onIntent(MenuIntent.SelectMark(Player.O)) },
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = if (state.humanMark == Player.X) {
+                    "X ходит первым"
+                } else {
+                    "Первым ходит соперник (X)"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+            )
 
             AnimatedVisibility(
                 visible = state.isPvAi,
@@ -85,27 +110,44 @@ fun MenuScreen(
                 exit = fadeOut() + shrinkVertically(),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height(24.dp))
-                    Text(
-                        text = "Сложность",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(20.dp))
+                    SectionLabel("Сложность")
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DifficultyButton("Легко", Difficulty.Easy, state.difficulty) {
-                            viewModel.onIntent(MenuIntent.SelectDifficulty(it))
-                        }
-                        DifficultyButton("Средне", Difficulty.Medium, state.difficulty) {
-                            viewModel.onIntent(MenuIntent.SelectDifficulty(it))
-                        }
-                        DifficultyButton("Сложно", Difficulty.Hard, state.difficulty) {
-                            viewModel.onIntent(MenuIntent.SelectDifficulty(it))
-                        }
+                        ChoiceButton(
+                            label = "Легко",
+                            selected = state.difficulty == Difficulty.Easy,
+                            onClick = { viewModel.onIntent(MenuIntent.SelectDifficulty(Difficulty.Easy)) },
+                        )
+                        ChoiceButton(
+                            label = "Средне",
+                            selected = state.difficulty == Difficulty.Medium,
+                            onClick = { viewModel.onIntent(MenuIntent.SelectDifficulty(Difficulty.Medium)) },
+                        )
+                        ChoiceButton(
+                            label = "Сложно",
+                            selected = state.difficulty == Difficulty.Hard,
+                            onClick = { viewModel.onIntent(MenuIntent.SelectDifficulty(Difficulty.Hard)) },
+                        )
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+                    SectionLabel("Первый ход")
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ChoiceButton(
+                            label = "Вы",
+                            selected = state.firstMover == FirstMover.Human,
+                            onClick = { viewModel.onIntent(MenuIntent.SelectFirstMover(FirstMover.Human)) },
+                        )
+                        ChoiceButton(
+                            label = "ИИ",
+                            selected = state.firstMover == FirstMover.Ai,
+                            onClick = { viewModel.onIntent(MenuIntent.SelectFirstMover(FirstMover.Ai)) },
+                        )
                     }
                 }
             }
 
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(32.dp))
             Button(
                 onClick = { viewModel.onIntent(MenuIntent.StartGame) },
                 modifier = Modifier
@@ -119,24 +161,19 @@ fun MenuScreen(
 }
 
 @Composable
-private fun ModeButton(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun ChoiceButton(label: String, selected: Boolean, onClick: () -> Unit) {
     if (selected) {
         Button(onClick = onClick, modifier = Modifier.height(48.dp)) { Text(label) }
     } else {
         OutlinedButton(onClick = onClick, modifier = Modifier.height(48.dp)) { Text(label) }
-    }
-}
-
-@Composable
-private fun DifficultyButton(
-    label: String,
-    value: Difficulty,
-    selected: Difficulty?,
-    onSelect: (Difficulty) -> Unit,
-) {
-    if (selected == value) {
-        Button(onClick = { onSelect(value) }, modifier = Modifier.height(48.dp)) { Text(label) }
-    } else {
-        OutlinedButton(onClick = { onSelect(value) }, modifier = Modifier.height(48.dp)) { Text(label) }
     }
 }

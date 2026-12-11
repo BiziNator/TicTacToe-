@@ -3,7 +3,7 @@ package ui.screens.menu
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import game.engine.GameEngine
-import game.model.Difficulty
+import game.model.GameConfig
 import game.model.GameMode
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -37,12 +37,21 @@ class MenuViewModel @Inject constructor(
             is MenuIntent.SelectMode -> _state.update { it.copy(mode = intent.mode) }
             is MenuIntent.SelectDifficulty ->
                 _state.update { it.copy(mode = GameMode.PvAI(intent.difficulty)) }
+            is MenuIntent.SelectMark -> _state.update { it.copy(humanMark = intent.mark) }
+            is MenuIntent.SelectFirstMover -> _state.update { it.copy(firstMover = intent.firstMover) }
             MenuIntent.StartGame -> startGame()
         }
     }
 
     private fun startGame() {
-        gameEngine.start(_state.value.mode)
+        val state = _state.value
+        gameEngine.start(
+            GameConfig(
+                mode = state.mode,
+                humanMark = state.humanMark,
+                firstMover = state.firstMover,
+            )
+        )
         _events.tryEmit(UiEvent.Navigate(Routes.Game))
     }
 }

@@ -1,7 +1,7 @@
 package game.engine
 
 import game.model.Cell
-import game.model.GameMode
+import game.model.GameConfig
 import game.model.GameResult
 import game.model.GameState
 import kotlinx.coroutines.flow.SharedFlow
@@ -29,7 +29,7 @@ interface GameEngine {
     val state: StateFlow<GameState>
     val events: SharedFlow<GameEvent>
 
-    fun start(mode: GameMode)
+    fun start(config: GameConfig)
     fun placeMove(cell: Cell): PlaceMoveResult
     fun restart()
     fun undo(): Boolean
