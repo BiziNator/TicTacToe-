@@ -1,0 +1,9 @@
+.env*
+*.key
+*.jks
+keystore*
+secrets*
+credentials*
+*.log
+app/build/
+.gradle/
